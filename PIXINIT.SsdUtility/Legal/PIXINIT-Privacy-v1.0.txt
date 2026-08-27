@@ -1,0 +1,16 @@
+PIXINIT SSD Utility Privacy Information
+Version: 1.0
+Effective Date: 2026-08-27
+
+PIXINIT SSD Utility is currently a local Windows desktop application. It does not require account creation, cloud authentication, name, email, phone number, address or location information.
+
+The application stores diagnostic history locally using SQLite at:
+%LocalAppData%\PIXINIT\SsdUtility\data\pixinit.db
+
+Application settings are stored locally at:
+%LocalAppData%\PIXINIT\SsdUtility\settings\settings.json
+
+Logs, when implemented or enabled, should be stored locally at:
+%LocalAppData%\PIXINIT\SsdUtility\logs\
+
+The current version does not send SSD diagnostic information to a remote server. If a future version adds cloud, account or remote support features, those features should include clear product and privacy disclosures before transmitting diagnostic information.

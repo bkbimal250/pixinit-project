@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PIXINIT.SsdUtility/PIXINIT.SsdUtility.csproj" />
+  <Project Path="PIXINIT.SsdUtility.Tests/PIXINIT.SsdUtility.Tests.csproj" />
+</Solution>

@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\PIXINIT.SsdUtility\Models\NvmeHealthSnapshot.cs" Link="Models\NvmeHealthSnapshot.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\NvmeIdentifyController.cs" Link="Models\NvmeIdentifyController.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\NvmeIdentifyNamespace.cs" Link="Models\NvmeIdentifyNamespace.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\ProductProfile.cs" Link="Models\ProductProfile.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\StorageDeviceProfile.cs" Link="Models\StorageDeviceProfile.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\SsdDevice.cs" Link="Models\SsdDevice.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Models\TbwCalculation.cs" Link="Models\TbwCalculation.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Data\PixinitDb.cs" Link="Data\PixinitDb.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Data\TestSessionRecords.cs" Link="Data\TestSessionRecords.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeHealthProvider.cs" Link="Interfaces\INvmeHealthProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeIdentifyProvider.cs" Link="Interfaces\INvmeIdentifyProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeNamespaceProvider.cs" Link="Interfaces\INvmeNamespaceProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeHealthEvaluator.cs" Link="Storage\NvmeHealthEvaluator.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeHealthParser.cs" Link="Storage\NvmeHealthParser.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeHealthProvider.cs" Link="Storage\NvmeHealthProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeIdentifyParser.cs" Link="Storage\NvmeIdentifyParser.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeIdentifyProvider.cs" Link="Storage\NvmeIdentifyProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeNamespaceParser.cs" Link="Storage\NvmeNamespaceParser.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeNamespaceProvider.cs" Link="Storage\NvmeNamespaceProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\ProductProfileResolver.cs" Link="Storage\ProductProfileResolver.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\ProductProfileCatalog.cs" Link="Storage\ProductProfileCatalog.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\ApplicationInfo.cs" Link="Services\ApplicationInfo.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\DisplayFormatters.cs" Link="Services\DisplayFormatters.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\ITestSessionService.cs" Link="Services\ITestSessionService.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\ITbwCalculator.cs" Link="Services\ITbwCalculator.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\StorageDeviceProfileBuilder.cs" Link="Services\StorageDeviceProfileBuilder.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\TestSessionService.cs" Link="Services\TestSessionService.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Services\TbwCalculator.cs" Link="Services\TbwCalculator.cs" />
+  </ItemGroup>
+
+</Project>

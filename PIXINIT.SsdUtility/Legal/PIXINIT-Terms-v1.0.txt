@@ -1,0 +1,50 @@
+PIXINIT SSD Utility Terms & Conditions
+Terms Version: 1.0
+Effective Date: 2026-08-27
+
+This document should be reviewed by qualified legal counsel before commercial release, especially for jurisdiction-specific consumer, warranty, privacy and liability requirements.
+
+1. Software License
+PIXINIT grants you a limited, non-exclusive, non-transferable license to install and use PIXINIT SSD Utility for SSD diagnostic and quality-control support purposes, subject to these Terms & Conditions.
+
+2. Intended Use
+PIXINIT SSD Utility is diagnostic software. The current version is intended to inspect SSD identity, health, endurance information and local diagnostic history. It is not a data recovery tool, firmware updater or destructive disk maintenance tool.
+
+3. SSD Diagnostic Information
+The software may read device information reported by Windows, NVMe controllers, SMART/Health data, namespace information and product profile data. The information displayed depends on hardware, firmware, drivers, operating system permissions and the accuracy of device-reported values.
+
+4. Accuracy and Limitations
+Diagnostic results are estimates and informational signals only. PIXINIT does not guarantee that reported health, endurance, temperature, error counts, capacity or other values are complete, current or error-free. A drive can fail even when diagnostic values appear normal.
+
+5. Hardware Access
+The software may use Windows storage APIs to query physical drives. Some hardware operations may require elevated Windows permissions. If access is unavailable, the software should report the limitation and continue operating where reasonably possible.
+
+6. User Responsibility
+You are responsible for maintaining backups, validating diagnostic results, selecting drives carefully and deciding whether a device is suitable for continued use. Do not rely on this software as the sole basis for protecting important data.
+
+7. Data Storage
+The current version stores diagnostic history locally using SQLite under the user's application data folder. Application binaries are installed separately from user data. Uninstalling the application is not intended to silently delete historical diagnostic data.
+
+8. Privacy
+The current version is designed to work offline and does not require an account. PIXINIT SSD Utility does not send SSD diagnostic information to a remote server unless a future explicit feature implements such behavior and discloses it.
+
+9. Benchmarking and Testing
+The current version primarily performs read-only diagnostics. Future versions may include sequential benchmarks, random benchmarks, sustained write tests, thermal tests, data integrity tests or QC testing. Those future tests may perform significant I/O operations, affect SSD endurance, influence system performance or require additional user confirmation.
+
+10. Warranty Information
+Product profile and TBW information is informational. Warranty decisions remain subject to the SSD manufacturer's official warranty terms, product documentation and support process. PIXINIT does not represent that it can approve, deny or modify any third-party warranty.
+
+11. Third-Party Hardware
+SSD models, controllers, firmware and drivers are produced by third parties. PIXINIT is not responsible for inaccurate, incomplete or unexpected behavior caused by third-party hardware, firmware, drivers or operating system components.
+
+12. Limitation of Liability
+To the maximum extent permitted by applicable law, PIXINIT is not liable for lost data, lost profits, business interruption, hardware failure, indirect damages or consequential damages arising from use of or inability to use the software. This section should be reviewed by legal counsel for enforceability in the applicable jurisdiction.
+
+13. Updates
+PIXINIT may release updates that add, remove or change features. Future updates may require revised terms, additional acknowledgements or different hardware permissions.
+
+14. Termination
+Your license to use the software terminates if you violate these Terms & Conditions. Upon termination, you must stop using and uninstall the software. Local diagnostic history remains under your control unless you delete it.
+
+15. Acceptance
+By installing or using PIXINIT SSD Utility, you acknowledge that you have read and accepted these Terms & Conditions.
