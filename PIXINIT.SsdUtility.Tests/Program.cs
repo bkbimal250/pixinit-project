@@ -14,6 +14,12 @@ if (args is ["--hardware", var driveText] && int.TryParse(driveText, out int dri
     return;
 }
 
+if (args is ["--smart", var smartDriveText] && int.TryParse(smartDriveText, out int smartDriveIndex))
+{
+    await RunSmartProbe(smartDriveIndex);
+    return;
+}
+
 if (args is ["--identify", var identifyDriveText] && int.TryParse(identifyDriveText, out int identifyDriveIndex))
 {
     await RunIdentifyProbe(identifyDriveIndex);
@@ -49,7 +55,11 @@ Run("Formatters produce readable history values", FormattersProduceReadableHisto
 Run("TBW remains unavailable without rated profile", TbwRemainsUnavailableWithoutRatedProfile);
 Run("Product profile does not invent PIXINIT profile data", ProductProfileDoesNotInventPixinitData);
 Run("Storage profile marks close capacity reports consistent", StorageProfileMarksCloseCapacityReportsConsistent);
+Run("SSD device exposes normalized physical drive path", SsdDeviceExposesNormalizedPhysicalDrivePath);
+Run("SSD device describes detected drive class", SsdDeviceDescribesDetectedDriveClass);
+Run("SSD device selects telemetry mode by detected bus", SsdDeviceSelectsTelemetryModeByDetectedBus);
 await RunAsync("SQLite creates schema and persists immutable sessions", SqlitePersistsImmutableSessions);
+await RunAsync("SQLite automatically clears test history older than two days", SqliteClearsHistoryOlderThanTwoDays);
 
 static void ReadUInt128LittleEndianPreservesAllBits()
 {
@@ -215,6 +225,44 @@ static void StorageProfileMarksCloseCapacityReportsConsistent()
     AssertEqual("Consistent", profile.CapacityConsistencyStatus);
 }
 
+static void SsdDeviceExposesNormalizedPhysicalDrivePath()
+{
+    var device = new SsdDevice { DeviceId = @"\\.\PHYSICALDRIVE0", PhysicalDriveNumber = 2 };
+
+    AssertEqual(@"\\.\PhysicalDrive2", device.DevicePath);
+}
+
+static void SsdDeviceDescribesDetectedDriveClass()
+{
+    var sataSsd = new SsdDevice { BusType = 11, MediaType = 4 };
+    var sataHdd = new SsdDevice { BusType = 11, MediaType = 3 };
+    var nvmeSsd = new SsdDevice { BusType = 17, MediaType = 4 };
+
+    AssertEqual("SATA SSD", sataSsd.DeviceClassName);
+    AssertEqual("SATA HDD", sataHdd.DeviceClassName);
+    AssertEqual("NVMe SSD", nvmeSsd.DeviceClassName);
+}
+
+static void SsdDeviceSelectsTelemetryModeByDetectedBus()
+{
+    var nvme = new SsdDevice { BusType = 17, MediaType = 4 };
+    var sata = new SsdDevice { BusType = 11, MediaType = 4 };
+    var ata = new SsdDevice { BusType = 3, MediaType = 4 };
+    var hdd = new SsdDevice { BusType = 11, MediaType = 3 };
+    var usb = new SsdDevice { BusType = 7, MediaType = 4 };
+    var scsi = new SsdDevice { BusType = 1, MediaType = 3 };
+    var sas = new SsdDevice { BusType = 10, MediaType = 3 };
+    var raid = new SsdDevice { BusType = 8, MediaType = 4 };
+
+    AssertEqual("NVMe", nvme.TelemetryModeName);
+    AssertEqual(false, nvme.UsesSmartTelemetry);
+    foreach (SsdDevice device in new[] { sata, ata, hdd, usb, scsi, sas, raid })
+    {
+        AssertEqual("SMART", device.TelemetryModeName);
+        AssertEqual(true, device.UsesSmartTelemetry);
+    }
+}
+
 static async Task SqlitePersistsImmutableSessions()
 {
     string dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"pixinit-test-{Guid.NewGuid():N}.db");
@@ -244,6 +292,39 @@ static async Task SqlitePersistsImmutableSessions()
         var reopened = new TestSessionService(new PixinitDb(dbPath));
         var reopenedHistory = await reopened.GetSessionHistoryAsync();
         AssertEqual(2, reopenedHistory.Count);
+    }
+    finally
+    {
+        try { System.IO.File.Delete(dbPath); } catch { }
+    }
+}
+
+static async Task SqliteClearsHistoryOlderThanTwoDays()
+{
+    string dbPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"pixinit-retention-test-{Guid.NewGuid():N}.db");
+    try
+    {
+        var service = new TestSessionService(new PixinitDb(dbPath));
+        await service.InitializeAsync();
+
+        var device = new SsdDevice { DeviceId = "0", PhysicalDriveNumber = 0, Model = "INTEL SSDPEKNW512G8", SerialNumber = "TESTSERIAL", Firmware = "004C", SizeBytes = 512_110_000_000, BusType = 17, MediaType = 4 };
+        var controller = new NvmeIdentifyController { IsAvailable = true, VendorId = 0x8086, ControllerId = 1, NvmeVersion = new Version(1, 3, 0), NumberOfNamespaces = 1, ModelNumber = device.Model, SerialNumber = device.SerialNumber, FirmwareRevision = device.Firmware, RawIdentifyPayload = new byte[4096] };
+        var ns = new NvmeIdentifyNamespace { IsAvailable = true, NamespaceId = 1, NamespaceSize = 1000, NamespaceCapacity = 900, NamespaceUtilization = 800, LbaDataSize = 512, LbaFormat = 0, RawIdentifyNamespace = new byte[4096] };
+        var health = new NvmeHealthSnapshot { IsAvailable = true, CriticalWarning = 0, TemperatureCelsius = 37.85, AvailableSparePercent = 100, PercentageUsed = 4, DataUnitsWrittenRaw = 2, DataUnitsReadRaw = 1, PowerOnHours = 8099, PowerCycles = 1275, UnsafeShutdowns = 408, MediaAndDataIntegrityErrors = 0, RawLog = new byte[512] };
+        StorageDeviceProfile profile = StorageDeviceProfileBuilder.Build(device, 0, controller, ns, health);
+
+        TestSessionRecord oldSession = await service.SaveCompletedDiagnosticSessionAsync(profile, null, new ProductProfile(), null, controller, ns, health);
+        await service.SaveCompletedDiagnosticSessionAsync(profile, null, new ProductProfile(), null, controller, ns, health);
+        await AgeSessionAsync(dbPath, oldSession.Id, DateTimeOffset.UtcNow.AddDays(-3));
+
+        int deleted = await service.DeleteHistoryOlderThanAsync(TimeSpan.FromDays(2));
+        IReadOnlyList<SessionHistoryItem> history = await service.GetSessionHistoryAsync();
+
+        AssertEqual(1, deleted);
+        AssertEqual(1, history.Count);
+        AssertEqual(1L, await CountRowsAsync(dbPath, "HealthSnapshots"));
+        AssertEqual(1L, await CountRowsAsync(dbPath, "IdentifySnapshots"));
+        AssertEqual(1L, await CountRowsAsync(dbPath, "NamespaceSnapshots"));
     }
     finally
     {
@@ -338,6 +419,49 @@ static async Task RunHardwareProbe(int driveIndex)
     Console.WriteLine($"PowerCycles: {snapshot.PowerCycles?.ToString() ?? "N/A"}");
     Console.WriteLine($"UnsafeShutdowns: {snapshot.UnsafeShutdowns?.ToString() ?? "N/A"}");
     Console.WriteLine($"MediaErrors: {snapshot.MediaAndDataIntegrityErrors?.ToString() ?? "N/A"}");
+}
+
+static async Task RunSmartProbe(int driveIndex)
+{
+    var devices = await new WindowsDeviceProvider().GetDevicesAsync();
+    SsdDevice? device = devices.FirstOrDefault(d => d.PhysicalDriveNumber == driveIndex)
+        ?? devices.FirstOrDefault(d => string.Equals(d.DeviceId, $@"\\.\PHYSICALDRIVE{driveIndex}", StringComparison.OrdinalIgnoreCase))
+        ?? devices.FirstOrDefault(d => string.Equals(d.DeviceId, $@"\\.\PhysicalDrive{driveIndex}", StringComparison.OrdinalIgnoreCase));
+
+    if (device == null)
+    {
+        Console.WriteLine($"UNAVAILABLE PhysicalDrive{driveIndex}: Windows did not enumerate this physical drive.");
+        Environment.ExitCode = 2;
+        return;
+    }
+
+    var snapshot = await new SmartHealthProvider().GetHealthAsync(device, CancellationToken.None);
+    Console.WriteLine($"Device: {device.DisplayName}");
+    Console.WriteLine($"DeviceId: {device.DeviceId}");
+    Console.WriteLine($"DevicePath: {device.DevicePath}");
+    Console.WriteLine($"PNP: {device.PnpDeviceId}");
+    Console.WriteLine($"Class: {device.DeviceClassName}");
+    Console.WriteLine($"WindowsStatus: {device.HealthStatusName}");
+
+    if (snapshot == null || !snapshot.IsAvailable)
+    {
+        Console.WriteLine($"SMART: UNAVAILABLE - {snapshot?.ErrorMessage ?? "No snapshot returned."}");
+        Environment.ExitCode = 2;
+        return;
+    }
+
+    Console.WriteLine("SMART: AVAILABLE");
+    Console.WriteLine($"Source: {snapshot.HealthSource}");
+    Console.WriteLine($"Status: {snapshot.HealthStatus}");
+    Console.WriteLine($"Temperature: {(snapshot.TemperatureCelsius.HasValue ? $"{snapshot.TemperatureCelsius.Value:0.##} C" : "N/A")}");
+    Console.WriteLine($"PercentageUsed: {snapshot.PercentageUsed?.ToString() ?? "N/A"}");
+    Console.WriteLine($"HostWritesBytes: {snapshot.HostWritesBytes?.ToString() ?? "N/A"}");
+    Console.WriteLine($"PowerOnHours: {snapshot.PowerOnHours?.ToString() ?? "N/A"}");
+    Console.WriteLine($"PowerCycles: {snapshot.PowerCycles?.ToString() ?? "N/A"}");
+    Console.WriteLine($"UnsafeShutdowns: {snapshot.UnsafeShutdowns?.ToString() ?? "N/A"}");
+    Console.WriteLine($"MediaErrors: {snapshot.MediaAndDataIntegrityErrors?.ToString() ?? "N/A"}");
+    Console.WriteLine($"CriticalWarning: {snapshot.CriticalWarning?.ToString("X2") ?? "N/A"}");
+    Console.WriteLine($"RawLog: {snapshot.RawLog?.Length ?? 0} bytes");
 }
 
 static async Task RunIdentifyProbe(int driveIndex)
@@ -456,6 +580,25 @@ static async Task RunDatabaseSummary()
     Console.WriteLine($"LatestRawIdentifyController: {await ScalarLong(connection, "SELECT length(RawIdentifyController) FROM IdentifySnapshots ORDER BY Id DESC LIMIT 1;")} bytes");
     Console.WriteLine($"LatestRawIdentifyNamespace: {await ScalarLong(connection, "SELECT length(RawIdentifyNamespace) FROM NamespaceSnapshots ORDER BY Id DESC LIMIT 1;")} bytes");
     Console.WriteLine($"Indexes: {await ScalarLong(connection, "SELECT COUNT(1) FROM sqlite_master WHERE type='index' AND name IN ('IX_TestSessions_StartedAt','IX_TestSessions_DeviceId','IX_TestSessions_SessionId','IX_Devices_SerialNumber');")}");
+}
+
+static async Task AgeSessionAsync(string dbPath, long testSessionId, DateTimeOffset startedAt)
+{
+    await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath }.ToString());
+    await connection.OpenAsync();
+    await using var command = connection.CreateCommand();
+    command.CommandText = "UPDATE TestSessions SET StartedAt=$startedAt, CompletedAt=$completedAt WHERE Id=$id;";
+    command.Parameters.AddWithValue("$startedAt", startedAt.ToString("O"));
+    command.Parameters.AddWithValue("$completedAt", startedAt.AddMinutes(1).ToString("O"));
+    command.Parameters.AddWithValue("$id", testSessionId);
+    await command.ExecuteNonQueryAsync();
+}
+
+static async Task<long> CountRowsAsync(string dbPath, string tableName)
+{
+    await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = dbPath }.ToString());
+    await connection.OpenAsync();
+    return await ScalarLong(connection, $"SELECT COUNT(1) FROM {tableName};");
 }
 
 static async Task<long> ScalarLong(SqliteConnection connection, string sql)

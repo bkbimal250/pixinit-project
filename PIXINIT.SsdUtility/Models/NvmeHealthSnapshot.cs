@@ -15,6 +15,7 @@ namespace PIXINIT.SsdUtility.Models
         public bool IsAvailable { get; set; }
         public bool IsComplete { get; set; }
         public string? ErrorMessage { get; set; }
+        public string HealthSource { get; set; } = "NVMe";
         public NvmeHealthStatus HealthStatus { get; set; } = NvmeHealthStatus.NotScanned;
 
         // NVMe SMART / Health fields

@@ -12,6 +12,7 @@ namespace PIXINIT.SsdUtility.Services
     public sealed class TestSessionService : ITestSessionService
     {
         private readonly PixinitDb _db;
+        public static readonly TimeSpan DefaultHistoryRetention = TimeSpan.FromDays(2);
 
         public TestSessionService(PixinitDb? db = null)
         {
@@ -129,6 +130,29 @@ namespace PIXINIT.SsdUtility.Services
         {
             await using var connection = await OpenConnectionAsync();
             await CompleteSessionAsync(connection, null, testSessionId, status, finalResult);
+        }
+
+        public async Task<int> DeleteHistoryOlderThanAsync(TimeSpan retentionPeriod)
+        {
+            string cutoff = DateTimeOffset.UtcNow.Subtract(retentionPeriod).ToString("O");
+            await using var connection = await OpenConnectionAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+
+            try
+            {
+                var sqliteTransaction = (SqliteTransaction)transaction;
+                await ExecuteAsync(connection, sqliteTransaction, "DELETE FROM HealthSnapshots WHERE TestSessionId IN (SELECT Id FROM TestSessions WHERE StartedAt < $cutoff);", cutoff);
+                await ExecuteAsync(connection, sqliteTransaction, "DELETE FROM IdentifySnapshots WHERE TestSessionId IN (SELECT Id FROM TestSessions WHERE StartedAt < $cutoff);", cutoff);
+                await ExecuteAsync(connection, sqliteTransaction, "DELETE FROM NamespaceSnapshots WHERE TestSessionId IN (SELECT Id FROM TestSessions WHERE StartedAt < $cutoff);", cutoff);
+                int deletedSessions = await ExecuteAsync(connection, sqliteTransaction, "DELETE FROM TestSessions WHERE StartedAt < $cutoff;", cutoff);
+                await transaction.CommitAsync();
+                return deletedSessions;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<IReadOnlyList<SessionHistoryItem>> GetSessionHistoryAsync()
@@ -529,6 +553,15 @@ $lbaDataSize, $metadataSize, $lbaFormat, $features, $raw);
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             await command.ExecuteNonQueryAsync();
+        }
+
+        private static async Task<int> ExecuteAsync(SqliteConnection connection, SqliteTransaction transaction, string sql, string cutoff)
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$cutoff", cutoff);
+            return await command.ExecuteNonQueryAsync();
         }
     }
 }

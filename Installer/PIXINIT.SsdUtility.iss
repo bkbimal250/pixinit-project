@@ -2,7 +2,17 @@
 #define AppVersion "1.0.0"
 #define AppPublisher "PIXINIT"
 #define AppExeName "PIXINIT.SsdUtility.exe"
-#define SourceDir "..\artifacts\publish\PIXINIT.SsdUtility\win-x64"
+#ifndef SourceDir
+  #define SourceDir "..\artifacts\publish\PIXINIT.SsdUtility\win-x64"
+#endif
+#ifndef TargetRuntime
+  #define TargetRuntime "win-x64"
+#endif
+#if TargetRuntime == "win-arm64"
+  #define TargetArchitectures "arm64compatible"
+#else
+  #define TargetArchitectures "x64compatible"
+#endif
 
 [Setup]
 AppId={{53B92DBE-0908-4A6C-8B9A-70DCD8DB3BA6}
@@ -16,12 +26,12 @@ DefaultGroupName=PIXINIT
 DisableProgramGroupPage=yes
 LicenseFile=..\PIXINIT.SsdUtility\Legal\PIXINIT-Terms-v1.0.txt
 OutputDir=..\artifacts\installer
-OutputBaseFilename=PIXINIT-SSD-Utility-Setup-{#AppVersion}-win-x64
+OutputBaseFilename=PIXINIT-SSD-Utility-Setup-{#AppVersion}-{#TargetRuntime}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#TargetArchitectures}
+ArchitecturesInstallIn64BitMode={#TargetArchitectures}
 PrivilegesRequired=admin
 UninstallDisplayName={#AppName}
 UninstallFilesDir={app}

@@ -29,6 +29,8 @@ namespace PIXINIT.SsdUtility
             new Storage.NvmeIdentifyProvider();
         private readonly Interfaces.INvmeNamespaceProvider _nvmeNamespaceProvider =
             new Storage.NvmeNamespaceProvider();
+        private readonly Storage.SmartHealthProvider _smartHealthProvider =
+            new Storage.SmartHealthProvider();
         private readonly ITestSessionService _testSessionService =
             new TestSessionService();
         private readonly ITestStationService _testStationService =
@@ -36,6 +38,7 @@ namespace PIXINIT.SsdUtility
         private readonly ITbwCalculator _tbwCalculator =
             new TbwCalculator();
         private bool _databaseAvailable;
+        private bool _syncingProtocolSelection;
 
         public MainWindow()
         {
@@ -49,6 +52,12 @@ namespace PIXINIT.SsdUtility
             {
                 await _testSessionService.InitializeAsync();
                 _databaseAvailable = true;
+                int deletedSessions = await _testSessionService.DeleteHistoryOlderThanAsync(TestSessionService.DefaultHistoryRetention);
+                if (deletedSessions > 0)
+                {
+                    SessionDetailsText.Text = $"{deletedSessions} test history item(s) older than 2 days were automatically cleared.";
+                }
+
                 await RefreshHistoryAsync();
             }
             catch (Exception ex)
@@ -81,10 +90,11 @@ namespace PIXINIT.SsdUtility
                 SetScanningState(true);
 
                 // Use the provider abstraction to enumerate devices.
-            List<SsdDevice> disks =
+                List<SsdDevice> disks =
                     await _deviceProvider.GetDevicesAsync();
 
                 DriveSelector.ItemsSource = disks;
+                PopulateProtocolDriveTabs(disks);
 
                 if (disks.Count == 0)
                 {
@@ -97,6 +107,7 @@ namespace PIXINIT.SsdUtility
                     SystemStatusText.Text = "No Drive";
                     SystemStatusText.Foreground =
                         Brushes.OrangeRed;
+                    DriveSelector.SelectedItem = null;
 
                     return;
                 }
@@ -136,7 +147,7 @@ namespace PIXINIT.SsdUtility
             ScanButton.IsEnabled = !isScanning;
 
             ScanButton.Content =
-                isScanning ? "Scanning..." : "Scan SSD";
+                isScanning ? "Scanning..." : "Scan Drives";
 
             if (isScanning)
             {
@@ -172,6 +183,72 @@ namespace PIXINIT.SsdUtility
         // Storage enumeration logic moved to WindowsDeviceProvider to
         // keep UI code focused on presentation and interaction.
 
+        private void PopulateProtocolDriveTabs(IReadOnlyList<SsdDevice> disks)
+        {
+            List<SsdDevice> nvmeDrives = disks.Where(d => d.IsNvme).ToList();
+            List<SsdDevice> smartDrives = disks.Where(d => !d.IsNvme).ToList();
+
+            _syncingProtocolSelection = true;
+            try
+            {
+                NvmeDriveList.ItemsSource = nvmeDrives;
+                SmartDriveList.ItemsSource = smartDrives;
+                NvmeDriveList.SelectedItem = null;
+                SmartDriveList.SelectedItem = null;
+            }
+            finally
+            {
+                _syncingProtocolSelection = false;
+            }
+
+            NvmeTabHeader.Text = $"NVMe ({nvmeDrives.Count})";
+            SmartTabHeader.Text = $"SATA / SMART ({smartDrives.Count})";
+            NoNvmeText.Visibility = nvmeDrives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            NoSmartText.Visibility = smartDrives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            if (nvmeDrives.Count == 0 && smartDrives.Count > 0)
+            {
+                DriveCategoryTabs.SelectedIndex = 1;
+            }
+            else
+            {
+                DriveCategoryTabs.SelectedIndex = 0;
+            }
+        }
+
+        private void ProtocolDriveList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_syncingProtocolSelection)
+            {
+                return;
+            }
+
+            if (sender is not ListBox list || list.SelectedItem is not SsdDevice disk)
+            {
+                return;
+            }
+
+            _syncingProtocolSelection = true;
+            try
+            {
+                if (!ReferenceEquals(list, NvmeDriveList))
+                {
+                    NvmeDriveList.SelectedItem = null;
+                }
+
+                if (!ReferenceEquals(list, SmartDriveList))
+                {
+                    SmartDriveList.SelectedItem = null;
+                }
+            }
+            finally
+            {
+                _syncingProtocolSelection = false;
+            }
+
+            DriveSelector.SelectedItem = disk;
+        }
+
         private async void DriveSelector_SelectionChanged(
             object sender,
             SelectionChangedEventArgs e)
@@ -181,21 +258,32 @@ namespace PIXINIT.SsdUtility
                 return;
             }
 
+            SyncProtocolSelection(disk);
             ShowSelectedDisk(disk);
 
-            // Attempt to retrieve NVMe health information asynchronously.
-            // Parse device id as an integer physical drive index when possible.
-            if (!int.TryParse(disk.DeviceId, out int physicalIndex))
+            int? physicalDriveNumber = disk.PhysicalDriveNumber;
+            if (!physicalDriveNumber.HasValue)
             {
-                // DeviceId may not be a numeric physical index; show unavailable.
-                SetNvmeHealthUnavailable("Device ID is not a numeric physical drive index.");
+                SetNvmeHealthUnavailable("Physical drive number is unavailable for this Windows storage device.");
                 return;
             }
 
-            var identify = await _nvmeIdentifyProvider.GetIdentifyControllerAsync(physicalIndex, System.Threading.CancellationToken.None);
-            uint namespaceId = 1;
-            var ns = await _nvmeNamespaceProvider.GetIdentifyNamespaceAsync(physicalIndex, namespaceId, System.Threading.CancellationToken.None);
-            var snapshot = await _nvmeHealthProvider.GetHealthAsync(physicalIndex, System.Threading.CancellationToken.None);
+            int physicalIndex = physicalDriveNumber.Value;
+            NvmeIdentifyController? identify = null;
+            NvmeIdentifyNamespace? ns = null;
+            NvmeHealthSnapshot? snapshot;
+
+            if (!disk.UsesSmartTelemetry)
+            {
+                identify = await _nvmeIdentifyProvider.GetIdentifyControllerAsync(physicalIndex, System.Threading.CancellationToken.None);
+                uint namespaceId = 1;
+                ns = await _nvmeNamespaceProvider.GetIdentifyNamespaceAsync(physicalIndex, namespaceId, System.Threading.CancellationToken.None);
+                snapshot = await _nvmeHealthProvider.GetHealthAsync(physicalIndex, System.Threading.CancellationToken.None);
+            }
+            else
+            {
+                snapshot = await _smartHealthProvider.GetHealthAsync(disk, System.Threading.CancellationToken.None);
+            }
 
             if (snapshot == null || !snapshot.IsAvailable)
             {
@@ -206,9 +294,32 @@ namespace PIXINIT.SsdUtility
                 ShowNvmeHealth(snapshot);
             }
 
-            ShowNvmeIdentify(identify, disk);
-            ShowNvmeNamespace(ns, disk);
+            if (!disk.UsesSmartTelemetry)
+            {
+                ShowNvmeIdentify(identify, disk);
+                ShowNvmeNamespace(ns, disk);
+            }
+            else
+            {
+                ShowNonNvmeProtocolDetails();
+            }
+
             await SaveSessionAsync(disk, physicalIndex, identify, ns, snapshot);
+        }
+
+        private void SyncProtocolSelection(SsdDevice disk)
+        {
+            _syncingProtocolSelection = true;
+            try
+            {
+                NvmeDriveList.SelectedItem = disk.IsNvme ? disk : null;
+                SmartDriveList.SelectedItem = disk.IsNvme ? null : disk;
+                DriveCategoryTabs.SelectedIndex = disk.IsNvme ? 0 : 1;
+            }
+            finally
+            {
+                _syncingProtocolSelection = false;
+            }
         }
 
         private void ShowSelectedDisk(SsdDevice disk)
@@ -221,7 +332,9 @@ namespace PIXINIT.SsdUtility
                 $"{disk.InterfaceName} / {disk.MediaTypeName}";
 
             CapacityValue.Text = disk.Capacity;
-            DeviceIdValue.Text = disk.DeviceId;
+            DeviceIdValue.Text = disk.DevicePath;
+            ProtocolHealthTitle.Text = $"{disk.TelemetryModeName} Health";
+            ProtocolTemperatureTitle.Text = $"{disk.TelemetryModeName} temperature";
 
             HealthValue.Text = disk.HealthStatusName;
             OverallStatusValue.Text =
@@ -249,6 +362,8 @@ namespace PIXINIT.SsdUtility
 
         private void ShowNvmeHealth(NvmeHealthSnapshot snapshot)
         {
+            ProtocolHealthTitle.Text = string.IsNullOrWhiteSpace(snapshot.HealthSource) ? "Drive Health" : $"{snapshot.HealthSource} Health";
+            ProtocolTemperatureTitle.Text = string.IsNullOrWhiteSpace(snapshot.HealthSource) ? "Drive temperature" : $"{snapshot.HealthSource} temperature";
             NvmeHealthStatus.Text = snapshot.HealthStatus.ToString();
             NvmeHealthStatus.Foreground = GetNvmeStatusBrush(snapshot.HealthStatus);
 
@@ -333,6 +448,29 @@ namespace PIXINIT.SsdUtility
                 : "N/A";
             RawNamespacePayloadValue.Text = ns.RawIdentifyNamespace == null ? "N/A" : $"{ns.RawIdentifyNamespace.Length} bytes";
             RawNamespacePayloadValue.ToolTip = null;
+        }
+
+        private void ShowNonNvmeProtocolDetails()
+        {
+            SsdDevice? disk = DriveSelector.SelectedItem as SsdDevice;
+            string deviceClass = disk?.DeviceClassName ?? "this drive";
+            string family = disk?.IsRotational == true ? "Hard Disk Drive" :
+                disk?.IsSolidState == true ? "Solid State Drive" : "Storage Device";
+
+            NvmeVersionValue.Text = $"Not applicable ({deviceClass})";
+            ControllerIdValue.Text = "Not applicable";
+            VendorValue.Text = "From Windows";
+            ProductFamilyValue.Text = family;
+            RawIdentifyPayloadValue.Text = "NVMe only";
+            RawIdentifyPayloadValue.ToolTip = $"NVMe Identify Controller data is not available on {deviceClass} drives.";
+            NamespaceIdValue.Text = "Not applicable";
+            NamespaceSizeValue.Text = "Not applicable";
+            NamespaceCapacityValue.Text = "Not applicable";
+            NamespaceUtilizationValue.Text = "Not applicable";
+            LbaFormatValue.Text = "Not applicable";
+            RawNamespacePayloadValue.Text = "NVMe only";
+            RawNamespacePayloadValue.ToolTip = $"NVMe Identify Namespace data is not available on {deviceClass} drives.";
+            CapacityCheckValue.Text = "Windows capacity";
         }
 
         private async Task SaveSessionAsync(SsdDevice disk, int physicalIndex,

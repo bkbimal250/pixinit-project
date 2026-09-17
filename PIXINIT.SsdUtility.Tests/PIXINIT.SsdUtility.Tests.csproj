@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
+    <PackageReference Include="System.Management" Version="10.0.11" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +23,7 @@
     <Compile Include="..\PIXINIT.SsdUtility\Models\TbwCalculation.cs" Link="Models\TbwCalculation.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Data\PixinitDb.cs" Link="Data\PixinitDb.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Data\TestSessionRecords.cs" Link="Data\TestSessionRecords.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Interfaces\IStorageDeviceProvider.cs" Link="Interfaces\IStorageDeviceProvider.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeHealthProvider.cs" Link="Interfaces\INvmeHealthProvider.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeIdentifyProvider.cs" Link="Interfaces\INvmeIdentifyProvider.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Interfaces\INvmeNamespaceProvider.cs" Link="Interfaces\INvmeNamespaceProvider.cs" />
@@ -34,6 +36,8 @@
     <Compile Include="..\PIXINIT.SsdUtility\Storage\NvmeNamespaceProvider.cs" Link="Storage\NvmeNamespaceProvider.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Storage\ProductProfileResolver.cs" Link="Storage\ProductProfileResolver.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Storage\ProductProfileCatalog.cs" Link="Storage\ProductProfileCatalog.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\SmartHealthProvider.cs" Link="Storage\SmartHealthProvider.cs" />
+    <Compile Include="..\PIXINIT.SsdUtility\Storage\WindowsDeviceProvider.cs" Link="Storage\WindowsDeviceProvider.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Services\ApplicationInfo.cs" Link="Services\ApplicationInfo.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Services\DisplayFormatters.cs" Link="Services\DisplayFormatters.cs" />
     <Compile Include="..\PIXINIT.SsdUtility\Services\ITestSessionService.cs" Link="Services\ITestSessionService.cs" />

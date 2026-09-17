@@ -38,7 +38,10 @@ if (-not $isccPath) {
     throw "Inno Setup compiler (ISCC.exe) was not found. Install Inno Setup 6, then rerun this script."
 }
 
-& $isccPath $installerScript
+& $isccPath `
+    "/DSourceDir=$publishDir" `
+    "/DTargetRuntime=$Runtime" `
+    $installerScript
 
 $installer = Get-ChildItem -LiteralPath $installerDir -Filter "PIXINIT-SSD-Utility-Setup-*.exe" |
     Sort-Object LastWriteTime -Descending |

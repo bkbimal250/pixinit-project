@@ -14,6 +14,7 @@ namespace PIXINIT.SsdUtility.Services
         Task SaveIdentifySnapshotAsync(long testSessionId, NvmeIdentifyController? controller, NvmeIdentifyNamespace? ns);
         Task SaveNamespaceSnapshotAsync(long testSessionId, NvmeIdentifyNamespace? ns);
         Task CompleteSessionAsync(long testSessionId, string status, string finalResult);
+        Task<int> DeleteHistoryOlderThanAsync(System.TimeSpan retentionPeriod);
         Task<TestSessionRecord> SaveCompletedDiagnosticSessionAsync(StorageDeviceProfile profile, long? testStationId,
             ProductProfile? productProfile, TbwCalculation? tbw, NvmeIdentifyController? controller, NvmeIdentifyNamespace? ns, NvmeHealthSnapshot? health);
         Task<IReadOnlyList<SessionHistoryItem>> GetSessionHistoryAsync();

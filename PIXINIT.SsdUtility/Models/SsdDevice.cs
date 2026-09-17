@@ -3,6 +3,8 @@ namespace PIXINIT.SsdUtility
     public sealed class SsdDevice
     {
         public string DeviceId { get; set; } = string.Empty;
+        public int? PhysicalDriveNumber { get; set; }
+        public string PnpDeviceId { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
         public string SerialNumber { get; set; } = string.Empty;
         public string Firmware { get; set; } = string.Empty;
@@ -34,6 +36,14 @@ namespace PIXINIT.SsdUtility
                 _ => "Unknown"
             };
 
+        public bool IsNvme => BusType == 17;
+
+        public bool UsesSmartTelemetry => !IsNvme;
+
+        public bool IsRotational => MediaType == 3;
+
+        public bool IsSolidState => MediaType is 4 or 5;
+
         public string MediaTypeName =>
             MediaType switch
             {
@@ -52,6 +62,18 @@ namespace PIXINIT.SsdUtility
                 5 => "Unknown",
                 _ => "Unknown"
             };
+
+        public string DeviceClassName =>
+            MediaTypeName == "Unspecified"
+                ? InterfaceName
+                : $"{InterfaceName} {MediaTypeName}";
+
+        public string TelemetryModeName => IsNvme ? "NVMe" : "SMART";
+
+        public string DevicePath =>
+            PhysicalDriveNumber.HasValue
+                ? $@"\\.\PhysicalDrive{PhysicalDriveNumber.Value}"
+                : DeviceId;
 
         public string DisplayName => $"{Model} - {Capacity} - {InterfaceName}";
     }
